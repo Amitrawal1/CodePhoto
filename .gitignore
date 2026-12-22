@@ -2,3 +2,4 @@
 __pycache__/
 code_photo_*.png
 *.mp4
+.DS_Store
