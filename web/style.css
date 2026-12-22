@@ -1,0 +1,228 @@
+@font-face { font-family: "Michroma"; src: url("michroma.ttf"); font-display: swap; }
+
+:root {
+  --text: #fff7f5;
+  --soft: #dcc3d0;
+  --line: #ffffff2e;
+  --coral: #f58f74;
+  --gold: #f0bd55;
+  --dark: #080a10;
+}
+
+* { box-sizing: border-box; }
+
+html { background: #fbcf9d; }
+
+body {
+  margin: 0;
+  padding: clamp(10px, 2.6vh, 32px) clamp(10px, 3vw, 40px);
+  color: var(--text);
+  font: 16px/1.5 Montserrat, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
+
+/* Pink and gold background that stays in place, with soft lights that move slowly */
+.glow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  background: linear-gradient(135deg, #ffd3df 0%, #f9b4c8 38%, #fbcf9d 72%, #f3c65f 100%);
+}
+.glow::before, .glow::after {
+  content: "";
+  position: absolute;
+  width: 80vmax;
+  height: 80vmax;
+  border-radius: 50%;
+  animation: drift 24s ease-in-out infinite alternate;
+}
+.glow::before { left: -25vmax; top: -30vmax; background: radial-gradient(circle, #ff8fb399, #ff8fb300 65%); }
+.glow::after { right: -25vmax; bottom: -35vmax; background: radial-gradient(circle, #ffe08acc, #ffe08a00 65%); animation-direction: alternate-reverse; }
+@keyframes drift { to { transform: translate(14vmax, 10vmax); } }
+
+/* The dark box that holds everything */
+.box {
+  position: relative;
+  overflow: hidden;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(20px, 3.4vh, 40px) clamp(14px, 4vw, 56px) 22px;
+  text-align: center;
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 12% 55%, #a83a5f80, transparent 42%),
+    radial-gradient(circle at 92% 8%, #c98a4a70, transparent 40%),
+    linear-gradient(165deg, #2a1038f2, #3a1440f2 45%, #150a1ff7);
+  box-shadow: 0 40px 90px -30px #4a123099;
+}
+
+header { position: relative; margin-bottom: clamp(18px, 2.8vh, 30px); }
+h1, .big-word { font-family: Michroma, "Avenir Next", system-ui, sans-serif; font-weight: 400; }
+h1 {
+  position: relative;
+  margin: 0;
+  padding-top: 6px;
+  font-size: clamp(1.35rem, 3.7vw, 2.5rem);
+  line-height: 1.3;
+  text-wrap: balance;
+  -webkit-text-stroke: 0.035em currentColor; /* this font has no bold, so make the lines thicker */
+  text-shadow: 0 2px 12px #150a1f99;
+}
+header p { position: relative; margin: 6px 0 0; color: var(--soft); font-size: 1.05rem; }
+
+/* Very large, faint word behind the heading */
+.big-word {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -54%);
+  font-size: clamp(6rem, 23vw, 16.5rem);
+  line-height: 1;
+  color: #ffffff0d;
+  pointer-events: none;
+  user-select: none;
+}
+
+.stage {
+  --ratio: calc(16 / 9);
+  --height: max(230px, calc(100vh - 500px)); /* leaves room for the buttons, so all fits on one screen */
+  position: relative;
+  width: min(100%, calc(var(--height) * var(--ratio)));
+  margin: 0 auto;
+  border-radius: 14px;
+  box-shadow: 0 18px 50px -16px #0009;
+}
+.is-tall .stage { --ratio: calc(9 / 16); --height: max(420px, calc(100vh - 260px)); }
+canvas { display: block; width: 100%; aspect-ratio: var(--ratio); border-radius: 14px; background: var(--dark); }
+
+/* Shown while a photo is held over the page */
+.drop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  font-size: 1.3rem;
+  font-weight: 600;
+  border-radius: 14px;
+  background: #2a1038e0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.dragging .drop { opacity: 1; }
+
+.panel { max-width: 720px; margin: 22px auto 0; }
+
+/* On a computer, a tall video has its controls on the right side */
+@media (min-width: 860px) {
+  .is-tall .work { display: grid; grid-template-columns: auto minmax(0, 420px); justify-content: center; align-items: center; gap: clamp(32px, 5vw, 72px); }
+  .is-tall .stage { width: calc(var(--height) * var(--ratio)); }
+  .is-tall .panel { width: 100%; margin: 0; }
+  .is-tall .picker, .is-tall .options { flex-direction: column; align-items: stretch; }
+  .is-tall .controls { display: grid; grid-template-columns: 1fr 1fr; }
+  .is-tall #video { grid-column: 1 / -1; }
+}
+
+/* Photo field with its button */
+.picker { position: relative; display: flex; gap: 12px; cursor: pointer; }
+.field {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 18px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #f0dfe7;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #ffffff26;
+  transition: background 0.15s;
+}
+.field.chosen { color: #fff; }
+.picker:hover .field { background: #ffffff33; }
+.hidden-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+.icon { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 11px 22px;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #ffffff14;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.button:active { transform: scale(0.98); }
+.button:hover { background: #ffffff29; }
+.button.main { color: #2a1020; border-color: transparent; background: var(--coral); }
+.picker:hover .button.main, .button.main:hover { background: #ffa88f; }
+/* The button fills up while the video is being saved */
+#video { font-variant-numeric: tabular-nums; }
+#video.saving { background: linear-gradient(90deg, var(--coral) var(--done, 0%), #ffd9cc var(--done, 0%)); }
+.button:disabled { opacity: 0.5; cursor: default; }
+.button:focus-visible, .hidden-input:focus-visible ~ .button, input[type="range"]:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* Video shape and animation length */
+.options { display: flex; gap: 14px 28px; margin: 16px 0; text-align: left; font-size: 0.95rem; }
+.shape, .speed { flex: 1; min-width: 0; }
+.shape { margin: 0; padding: 0; border: 0; }
+.shape legend { padding: 0; margin-bottom: 7px; color: var(--soft); }
+.choices { display: flex; gap: 4px; padding: 4px; border-radius: 11px; background: #ffffff17; }
+.choices label { position: relative; flex: 1; cursor: pointer; }
+.choices input { position: absolute; opacity: 0; }
+.choices span { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 40px; font-weight: 600; border-radius: 8px; transition: background 0.15s; }
+.choices label:hover span { background: #ffffff1c; }
+.choices input:checked + span { color: #2a1020; background: var(--gold); }
+.choices input:disabled + span { opacity: 0.6; cursor: default; }
+.choices input:focus-visible + span { outline: 3px solid var(--text); outline-offset: 2px; }
+.frame { width: 20px; height: 12px; border: 2px solid currentColor; border-radius: 3px; }
+.frame.up { width: 12px; height: 20px; }
+
+.speed { display: flex; flex-direction: column; }
+.speed .top { display: flex; justify-content: space-between; margin-bottom: 7px; color: var(--soft); }
+.speed output { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.speed input {
+  --filled: 45.45%;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  background: linear-gradient(90deg, var(--coral) var(--filled), #ffffff30 var(--filled)) center / 100% 6px no-repeat;
+}
+.speed input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px #0007; }
+.speed input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px #0007; }
+.speed input:disabled { opacity: 0.5; cursor: default; }
+
+.controls { display: flex; gap: 12px; }
+.controls .button { flex: 1 1 auto; }
+#video { flex-grow: 2; }
+
+.message { margin: 14px 0 0; font-weight: 600; color: #ffd98c; }
+.message:empty { display: none; }
+.note { margin: 12px 0 0; color: var(--soft); font-size: 0.9rem; }
+
+@media (max-width: 600px) {
+  .is-tall .stage { --height: 66vh; }
+  .picker { flex-direction: column; gap: 10px; }
+  .options { flex-direction: column; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .controls .button { padding: 11px 8px; }
+  #video { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glow::before, .glow::after { animation: none; }
+  .button, .drop, .field, .choices span { transition: none; }
+}

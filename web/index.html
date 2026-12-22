@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code Photo</title>
+  <meta name="description" content="Turn your photo into a picture made of code, and download it as an HD video.">
+  <meta name="theme-color" content="#f7b7c8">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23d9577f'/><text x='16' y='22' font-family='monospace' font-size='18' font-weight='bold' text-anchor='middle' fill='%23ffe3a3'>{}</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+  <main class="box" id="box">
+    <header>
+      <div class="big-word" aria-hidden="true">CODE</div>
+      <h1>Your Photo, Made of Code</h1>
+      <p>Choose a photo and watch it build itself from the bottom up</p>
+    </header>
+
+    <div class="work">
+      <div class="stage" id="stage">
+        <canvas id="canvas" role="img" aria-label="Animation of a picture made of code characters"></canvas>
+        <div class="drop" aria-hidden="true">Drop your photo here</div>
+      </div>
+
+      <div class="panel">
+        <label class="picker">
+          <input type="file" id="file" accept="image/*" class="hidden-input" aria-label="Choose photo">
+          <span class="field" id="fileName">Choose a photo or drop it here</span>
+          <span class="button main"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>Choose photo</span>
+        </label>
+
+        <div class="options">
+          <fieldset class="shape">
+            <legend>Video shape</legend>
+            <div class="choices">
+              <label><input type="radio" name="shape" id="wide" checked><span><i class="frame"></i>16:9</span></label>
+              <label><input type="radio" name="shape" id="tall"><span><i class="frame up"></i>9:16</span></label>
+            </div>
+          </fieldset>
+
+          <label class="speed">
+            <span class="top"><span>Animation length</span><output id="secondsText">30 seconds</output></span>
+            <input type="range" id="seconds" min="5" max="60" step="5" value="30">
+          </label>
+        </div>
+
+        <div class="controls">
+          <button class="button" id="replay" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.5 10A8 8 0 1 1 4 14"/></svg>Replay</button>
+          <button class="button" id="picture" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 8.5h.01"/></svg>Save picture</button>
+          <button class="button main" id="video" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg><span id="videoText">Download HD video</span></button>
+        </div>
+
+        <p class="message" id="message" role="status"></p>
+        <p class="note">Your photo stays on your device. Nothing is uploaded.</p>
+      </div>
+    </div>
+  </main>
+  <script src="mp4-muxer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

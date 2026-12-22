@@ -1,0 +1,4 @@
+.venv/
+__pycache__/
+code_photo_*.png
+*.mp4
