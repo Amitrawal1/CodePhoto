@@ -57,6 +57,30 @@
       </div>
     </div>
   </main>
+
+  <section class="box gallery" aria-labelledby="galleryTitle">
+    <h2 id="galleryTitle">Your Gallery</h2>
+    <p id="galleryNote">Pictures you make will show up here.</p>
+    <ul id="gallery"></ul>
+  </section>
+
+  <!-- Asked before a download -->
+  <dialog id="ask" aria-labelledby="askTitle">
+    <form method="dialog">
+      <h2 id="askTitle">Add this to your gallery?</h2>
+      <p>The code picture will be saved in this browser, and only you can see it here.</p>
+      <button class="button main" value="yes">Add and download</button>
+      <button class="button" value="no">Only download</button>
+      <button class="button plain" value="">Cancel</button>
+    </form>
+  </dialog>
+
+  <!-- Shows one gallery picture in a large size -->
+  <dialog id="viewer" aria-label="Gallery picture">
+    <form method="dialog"><button class="button">Close</button></form>
+    <img id="viewerImage" alt="">
+  </dialog>
+
   <script src="mp4-muxer.js"></script>
   <script src="app.js"></script>
 </body>

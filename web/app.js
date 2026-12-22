@@ -254,7 +254,7 @@ class Painter {
 
 const $ = (id) => document.getElementById(id);
 const say = (text) => { $("message").textContent = text; };
-let glyphs, painter, art, photo, began = 0, waiting = 0, saving = false, stopSaving = false, photoName = "photo";
+let glyphs, painter, art, photo, began = 0, waiting = 0, saving = false, stopSaving = false, photoName = "heart";
 
 const seconds = () => Number($("seconds").value);
 
@@ -301,7 +301,7 @@ function setPhoto(image) {
 }
 
 async function openFile(file) {
-  if (!file) return;
+  if (!file || $("ask").open) return;
   if (saving) return say("Please wait until the video is saved, or stop it first.");
   let image;
   try {
@@ -444,14 +444,131 @@ async function saveVideo() {
   }
 }
 
+// ---------- Gallery (kept in this browser only) ----------
+
+// Run one action on the saved pictures, and give back its result
+function gallery(mode, action) {
+  return new Promise((done, failed) => {
+    const opening = indexedDB.open("code-photo", 1);
+    opening.onupgradeneeded = () => opening.result.createObjectStore("pictures", { keyPath: "id", autoIncrement: true });
+    opening.onerror = () => failed(opening.error);
+    opening.onsuccess = () => {
+      const db = opening.result;
+      const work = db.transaction("pictures", mode);
+      const request = action(work.objectStore("pictures"));
+      work.oncomplete = () => { db.close(); done(request.result); };
+      work.onabort = () => { db.close(); failed(work.error); };
+    };
+  });
+}
+
+// Ask the user. Answers: "yes" = add and download, "no" = only download, "" = cancel
+function askPermission() {
+  const ask = $("ask");
+  ask.returnValue = "";
+  ask.showModal();
+  return new Promise((done) => ask.addEventListener("close", () => done(ask.returnValue), { once: true }));
+}
+
+async function addToGallery() {
+  const big = bigPainter(art.frame[0] / 2, art.frame[1] / 2);
+  big.draw(1);
+  const picture = await new Promise((done) => big.canvas.toBlob(done, "image/jpeg", 0.88));
+  big.close();
+  const item = { name: photoName, picture, width: art.frame[0] / 2, height: art.frame[1] / 2 };
+  item.id = await gallery("readwrite", (pictures) => pictures.add(item));
+  art.inGallery = true;
+  art.galleryId = item.id;
+  showItem(item);
+}
+
+// Ask first, then download. A picture that is already in the gallery is not asked about again.
+async function askThen(startDownload) {
+  if (!art.inGallery) {
+    const answer = await askPermission();
+    if (!answer) return;
+    if (answer === "yes") {
+      try {
+        await addToGallery();
+      } catch (error) {
+        console.error(error);
+        say("The picture could not be added to the gallery, but the download will still work.");
+      }
+    }
+  }
+  startDownload();
+}
+
+function updateNote() {
+  $("galleryNote").textContent = $("gallery").children.length
+    ? "Saved in this browser. Only you can see them."
+    : "Pictures you make will show up here.";
+}
+
+function makeButton(text, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+// Put one saved picture on the page, newest first
+function showItem(item) {
+  const link = URL.createObjectURL(item.picture);
+  const row = document.createElement("li");
+  const image = new Image(item.width, item.height);
+  image.src = link;
+  image.alt = `${item.name}, made of code`;
+
+  const open = makeButton("", () => {
+    $("viewerImage").src = link;
+    $("viewerImage").alt = image.alt;
+    $("viewer").showModal();
+  });
+  open.className = "open";
+  open.append(image);
+
+  const save = makeButton("Download", () => download(item.picture, `${item.name}-code.jpg`));
+  // Needs two clicks, so a picture is not removed by mistake
+  const remove = makeButton("Remove", async () => {
+    if (remove.textContent === "Remove") {
+      remove.textContent = "Sure?";
+      setTimeout(() => { remove.textContent = "Remove"; }, 3000);
+      return;
+    }
+    await gallery("readwrite", (pictures) => pictures.delete(item.id));
+    if (item.id === art.galleryId) art.inGallery = false;
+    URL.revokeObjectURL(link);
+    row.remove();
+    updateNote();
+  });
+
+  const actions = document.createElement("div");
+  actions.append(save, remove);
+  row.append(open, actions);
+  $("gallery").prepend(row);
+  updateNote();
+}
+
+async function loadGallery() {
+  try {
+    for (const item of await gallery("readonly", (pictures) => pictures.getAll())) showItem(item);
+  } catch (error) {
+    console.error(error);
+    $("galleryNote").textContent = "This browser does not allow saving pictures here.";
+  }
+}
+
 // ---------- Start ----------
 
 $("file").addEventListener("change", (event) => { openFile(event.target.files[0]); event.target.value = ""; });
 $("wide").addEventListener("change", showPhoto);
 $("tall").addEventListener("change", showPhoto);
 $("replay").addEventListener("click", replay);
-$("picture").addEventListener("click", savePicture);
-$("video").addEventListener("click", saveVideo);
+$("picture").addEventListener("click", () => askThen(savePicture));
+$("video").addEventListener("click", () => (saving ? saveVideo() : askThen(saveVideo)));
+$("viewer").addEventListener("click", () => $("viewer").close());
 $("seconds").addEventListener("input", () => {
   $("seconds").style.setProperty("--filled", `${((seconds() - 5) / 55) * 100}%`);
   $("secondsText").textContent = `${seconds()} seconds`;
@@ -478,6 +595,7 @@ try {
     redraw();
   });
   setPhoto(heart());
+  loadGallery();
   new ResizeObserver(fitCanvas).observe($("canvas"));
 } catch (error) {
   console.error(error);
