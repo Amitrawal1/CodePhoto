@@ -11,6 +11,12 @@ const HOLD_SECONDS = 3;            // how long the video shows the finished phot
 // Size of one character in the 4K picture
 const CELL_W = 16;
 const CELL_H = 32;
+// Pictures every visitor sees in the gallery. To change them, replace the files in "samples".
+const SAMPLES = [
+  { name: "sunset", file: "samples/sunset.jpg", width: 1920, height: 1080 },
+  { name: "rose", file: "samples/rose.jpg", width: 1080, height: 1920 },
+  { name: "planet", file: "samples/planet.jpg", width: 1920, height: 1080 },
+];
 const PHOTO_CHARS = " .,:;-=+*<>/(){}[]?$&#%@";
 
 // ---------- Characters ----------
@@ -345,11 +351,9 @@ function heart() {
 // ---------- Saving ----------
 
 function download(blob, name) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  const link = URL.createObjectURL(blob);
+  saveLink(link, name);
+  setTimeout(() => URL.revokeObjectURL(link), 60000);
 }
 
 function bigPainter(width, height) {
@@ -499,64 +503,60 @@ async function askThen(startDownload) {
   startDownload();
 }
 
-function updateNote() {
-  $("galleryNote").textContent = $("gallery").children.length
-    ? "Saved in this browser. Only you can see them."
-    : "Pictures you make will show up here.";
-}
+let viewing; // the gallery picture that is open in a large size
 
-function makeButton(text, onClick) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = text;
-  button.addEventListener("click", onClick);
-  return button;
-}
-
-// Put one saved picture on the page, newest first
+// Put one picture in the gallery. New pictures go first, samples stay at the end.
 function showItem(item) {
-  const link = URL.createObjectURL(item.picture);
-  const row = document.createElement("li");
+  item.link = item.file || URL.createObjectURL(item.picture);
+  item.row = document.createElement("li");
   const image = new Image(item.width, item.height);
-  image.src = link;
+  image.loading = "lazy";
+  image.src = item.link;
   image.alt = `${item.name}, made of code`;
-
-  const open = makeButton("", () => {
-    $("viewerImage").src = link;
+  const open = document.createElement("button");
+  open.type = "button";
+  open.append(image);
+  open.addEventListener("click", () => {
+    viewing = item;
+    $("viewerImage").src = item.link;
     $("viewerImage").alt = image.alt;
+    $("viewerRemove").textContent = "Remove";
+    $("viewerRemove").hidden = !item.picture; // samples cannot be removed
     $("viewer").showModal();
   });
-  open.className = "open";
-  open.append(image);
+  item.row.append(open);
+  if (item.file) $("gallery").append(item.row);
+  else $("gallery").prepend(item.row);
+}
 
-  const save = makeButton("Download", () => download(item.picture, `${item.name}-code.jpg`));
-  // Needs two clicks, so a picture is not removed by mistake
-  const remove = makeButton("Remove", async () => {
-    if (remove.textContent === "Remove") {
-      remove.textContent = "Sure?";
-      setTimeout(() => { remove.textContent = "Remove"; }, 3000);
-      return;
-    }
-    await gallery("readwrite", (pictures) => pictures.delete(item.id));
-    if (item.id === art.galleryId) art.inGallery = false;
-    URL.revokeObjectURL(link);
-    row.remove();
-    updateNote();
-  });
+// Needs two clicks, so a picture is not removed by mistake
+async function removeItem() {
+  if ($("viewerRemove").textContent === "Remove") {
+    $("viewerRemove").textContent = "Sure?";
+    return;
+  }
+  const item = viewing;
+  await gallery("readwrite", (pictures) => pictures.delete(item.id));
+  if (item.id === art.galleryId) art.inGallery = false;
+  item.row.remove();
+  $("viewer").close();
+  URL.revokeObjectURL(item.link);
+}
 
-  const actions = document.createElement("div");
-  actions.append(save, remove);
-  row.append(open, actions);
-  $("gallery").prepend(row);
-  updateNote();
+function saveLink(link, name) {
+  const a = document.createElement("a");
+  a.href = link;
+  a.download = name;
+  if (location.protocol === "file:") a.target = "_blank"; // without a server, some files open instead of downloading
+  a.click();
 }
 
 async function loadGallery() {
+  SAMPLES.forEach(showItem);
   try {
     for (const item of await gallery("readonly", (pictures) => pictures.getAll())) showItem(item);
   } catch (error) {
     console.error(error);
-    $("galleryNote").textContent = "This browser does not allow saving pictures here.";
   }
 }
 
@@ -568,7 +568,10 @@ $("tall").addEventListener("change", showPhoto);
 $("replay").addEventListener("click", replay);
 $("picture").addEventListener("click", () => askThen(savePicture));
 $("video").addEventListener("click", () => (saving ? saveVideo() : askThen(saveVideo)));
-$("viewer").addEventListener("click", () => $("viewer").close());
+$("viewerSave").addEventListener("click", () => saveLink(viewing.link, `${viewing.name}-code.jpg`));
+$("viewerRemove").addEventListener("click", removeItem);
+// A click outside the picture closes it
+$("viewer").addEventListener("click", (event) => { if (event.target === $("viewer")) $("viewer").close(); });
 $("seconds").addEventListener("input", () => {
   $("seconds").style.setProperty("--filled", `${((seconds() - 5) / 55) * 100}%`);
   $("secondsText").textContent = `${seconds()} seconds`;

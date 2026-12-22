@@ -60,9 +60,7 @@
     </div>
   </main>
 
-  <section class="box gallery" aria-labelledby="galleryTitle">
-    <h2 id="galleryTitle">Your Gallery</h2>
-    <p id="galleryNote">Pictures you make will show up here.</p>
+  <section class="box gallery" aria-label="Gallery">
     <ul id="gallery"></ul>
   </section>
 
@@ -79,8 +77,12 @@
 
   <!-- Shows one gallery picture in a large size -->
   <dialog id="viewer" aria-label="Gallery picture">
-    <form method="dialog"><button class="button">Close</button></form>
     <img id="viewerImage" alt="">
+    <form method="dialog">
+      <button class="button" id="viewerRemove" type="button">Remove</button>
+      <button class="button main" id="viewerSave" type="button">Download</button>
+      <button class="button">Close</button>
+    </form>
   </dialog>
 
   <script src="mp4-muxer.js"></script>
