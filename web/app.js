@@ -477,27 +477,32 @@ async function saveVideo() {
   }
 }
 
-// Phones often block a download that starts long after the tap, so the finished
-// video waits in a window with its own save button
+// Computers download the finished video at once. Phones often block a download that
+// starts long after the tap, so there the video waits in a window with a save button.
 function offerVideo(video, name) {
-  const ready = $("ready"), link = URL.createObjectURL(video);
+  if (!matchMedia("(pointer: coarse)").matches) {
+    download(video, name);
+    say("Your video is downloaded. Look in your Downloads folder.");
+    return;
+  }
+  const ready = $("ready"), button = $("readySave");
   const file = new File([video], name, { type: "video/mp4" });
-  const phone = matchMedia("(pointer: coarse)").matches;
-  $("readySave").onclick = async () => {
-    if (phone && navigator.canShare?.({ files: [file] })) {
-      try {
-        return await navigator.share({ files: [file] });
-      } catch (error) {
-        if (error.name === "AbortError") return; // the user closed the share menu
-      }
+  button.disabled = false;
+  button.onclick = async () => {
+    button.disabled = true; // one tap saves only one video
+    try {
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+      else download(video, name);
+    } catch (error) {
+      if (error.name === "AbortError") { button.disabled = false; return; } // the user closed the share menu
+      download(video, name);
     }
-    saveLink(link, name);
+    ready.close();
+    say("Your video is saved.");
   };
-  ready.addEventListener("close", () => setTimeout(() => URL.revokeObjectURL(link), 60000), { once: true });
   say("Your video is ready.");
   document.querySelectorAll("dialog[open]").forEach((open) => open.close());
   ready.showModal();
-  if (!phone) saveLink(link, name); // computers can download at once
 }
 
 // ---------- Gallery (kept in this browser only) ----------
