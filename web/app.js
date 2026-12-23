@@ -307,7 +307,7 @@ function setPhoto(image) {
 }
 
 async function openFile(file) {
-  if (!file || $("ask").open || $("ready").open) return;
+  if (!file || $("ready").open) return;
   if (saving) return say("Please wait until the video is saved, or stop it first.");
   let image;
   try {
@@ -477,28 +477,49 @@ async function saveVideo() {
   }
 }
 
+// iPads say they are a Mac, but a Mac has no touch screen
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const isPhone = isApple || /Android/.test(navigator.userAgent) || matchMedia("(pointer: coarse)").matches;
+let videoLink; // the finished video that waits for a tap
+
 // Computers download the finished video at once. Phones often block a download that
-// starts long after the tap, so there the video waits in a window with a save button.
+// starts long after the tap, so there the video waits in a window with a real download link.
 function offerVideo(video, name) {
-  if (!matchMedia("(pointer: coarse)").matches) {
+  if (!isPhone) {
     download(video, name);
     say("Your video is downloaded. Look in your Downloads folder.");
     return;
   }
-  const ready = $("ready"), button = $("readySave");
+  if (videoLink) URL.revokeObjectURL(videoLink);
+  videoLink = URL.createObjectURL(video);
+  const ready = $("ready"), button = $("readySave"), text = $("readyText");
   const file = new File([video], name, { type: "video/mp4" });
-  button.disabled = false;
-  button.onclick = async () => {
-    button.disabled = true; // one tap saves only one video
-    try {
-      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
-      else download(video, name);
-    } catch (error) {
-      if (error.name === "AbortError") { button.disabled = false; return; } // the user closed the share menu
-      download(video, name);
+  // Only iPhones and iPads can save to Photos from the share menu. On Android that menu often has no save option.
+  let canShare = isApple && Boolean(navigator.canShare?.({ files: [file] }));
+  let busy = false;
+  button.href = videoLink;
+  button.download = name;
+  text.textContent = canShare ? "Press the button, then choose Save Video." : "Press the button to save it on your phone.";
+  button.onclick = async (event) => {
+    if (busy) return event.preventDefault(); // a quick double tap saves only one video
+    busy = true;
+    if (!canShare) { // the link itself starts the download
+      text.textContent = "Download started. Look in your Downloads or Files app. If it is not there, press the button again.";
+      setTimeout(() => { busy = false; }, 3000);
+      return;
     }
-    ready.close();
-    say("Your video is saved.");
+    event.preventDefault();
+    try {
+      await navigator.share({ files: [file] });
+      ready.close();
+      say("");
+    } catch (error) {
+      if (error.name !== "AbortError") { // AbortError: the user closed the share menu
+        canShare = false;
+        text.textContent = "The share menu did not work. Press the button again to download the video.";
+      }
+    }
+    busy = false;
   };
   say("Your video is ready.");
   document.querySelectorAll("dialog[open]").forEach((open) => open.close());
@@ -521,43 +542,6 @@ function gallery(mode, action) {
       work.onabort = () => { db.close(); failed(work.error); };
     };
   });
-}
-
-// Ask the user. Answers: "yes" = add and download, "no" = only download, "" = cancel
-function askPermission() {
-  const ask = $("ask");
-  ask.returnValue = "";
-  ask.showModal();
-  return new Promise((done) => ask.addEventListener("close", () => done(ask.returnValue), { once: true }));
-}
-
-async function addToGallery() {
-  const big = bigPainter(art.frame[0] / 2, art.frame[1] / 2);
-  big.draw(1);
-  const picture = await new Promise((done) => big.canvas.toBlob(done, "image/jpeg", 0.88));
-  big.close();
-  const item = { name: photoName, picture, width: art.frame[0] / 2, height: art.frame[1] / 2 };
-  item.id = await gallery("readwrite", (pictures) => pictures.add(item));
-  art.inGallery = true;
-  art.galleryId = item.id;
-  showItem(item);
-}
-
-// Ask first, then download. A picture that is already in the gallery is not asked about again.
-async function askThen(startDownload) {
-  if (!art.inGallery) {
-    const answer = await askPermission();
-    if (!answer) return;
-    if (answer === "yes") {
-      try {
-        await addToGallery();
-      } catch (error) {
-        console.error(error);
-        say("The picture could not be added to the gallery, but the download will still work.");
-      }
-    }
-  }
-  startDownload();
 }
 
 let viewing; // the gallery picture that is open in a large size
@@ -594,7 +578,6 @@ async function removeItem() {
   }
   const item = viewing;
   await gallery("readwrite", (pictures) => pictures.delete(item.id));
-  if (item.id === art.galleryId) art.inGallery = false;
   item.row.remove();
   $("viewer").close();
   URL.revokeObjectURL(item.link);
@@ -623,8 +606,8 @@ $("file").addEventListener("change", (event) => { openFile(event.target.files[0]
 $("wide").addEventListener("change", showPhoto);
 $("tall").addEventListener("change", showPhoto);
 $("replay").addEventListener("click", replay);
-$("picture").addEventListener("click", () => askThen(savePicture));
-$("video").addEventListener("click", () => (saving ? saveVideo() : askThen(saveVideo)));
+$("picture").addEventListener("click", savePicture);
+$("video").addEventListener("click", saveVideo);
 $("viewerSave").addEventListener("click", () => saveLink(viewing.link, `${viewing.name}-code.jpg`));
 $("viewerRemove").addEventListener("click", removeItem);
 // A click outside the picture closes it
