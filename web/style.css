@@ -225,10 +225,10 @@ h2 { margin: 0; font-size: 1.35rem; line-height: 1.4; -webkit-text-stroke: 0.03e
 
 dialog { color: var(--text); border: 0; border-radius: 20px; background: linear-gradient(165deg, #4a1c4f, #24102e); box-shadow: 0 30px 80px #000a; }
 dialog::backdrop { background: #150a1fcc; }
-#ask { width: min(420px, calc(100vw - 32px)); padding: 28px; text-align: center; }
-#ask p { margin: 10px 0 20px; color: var(--soft); }
-#ask .button { width: 100%; margin-top: 10px; }
-#ask .plain { border-color: transparent; background: none; }
+#ask, #ready { width: min(420px, calc(100vw - 32px)); padding: 28px; text-align: center; }
+#ask p, #ready p { margin: 10px 0 20px; color: var(--soft); }
+#ask .button, #ready .button { width: 100%; margin-top: 10px; }
+#ask .plain, #ready .plain { border-color: transparent; background: none; }
 #viewer { max-width: 96vw; max-height: 96vh; padding: 14px; }
 #viewer form { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
 #viewer [hidden] { display: none; }

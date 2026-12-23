@@ -75,6 +75,16 @@
     </form>
   </dialog>
 
+  <!-- Shown when the video is finished -->
+  <dialog id="ready" aria-labelledby="readyTitle">
+    <form method="dialog">
+      <h2 id="readyTitle">Your video is ready</h2>
+      <p>If it is not on your device yet, press the button to save it.</p>
+      <button class="button main" id="readySave" type="button">Save video</button>
+      <button class="button plain">Close</button>
+    </form>
+  </dialog>
+
   <!-- Shows one gallery picture in a large size -->
   <dialog id="viewer" aria-label="Gallery picture">
     <img id="viewerImage" alt="">

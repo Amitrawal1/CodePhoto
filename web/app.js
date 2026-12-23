@@ -307,7 +307,7 @@ function setPhoto(image) {
 }
 
 async function openFile(file) {
-  if (!file || $("ask").open) return;
+  if (!file || $("ask").open || $("ready").open) return;
   if (saving) return say("Please wait until the video is saved, or stop it first.");
   let image;
   try {
@@ -375,32 +375,32 @@ function savePicture() {
   }, "image/png");
 }
 
-// Full HD video: 60 frames per second if the device can do it, otherwise 30
-async function bestVideoSettings() {
-  if (!window.VideoEncoder) return null;
-  for (const [fps, codec, bitrate] of [[60, "avc1.64002a", 20e6], [30, "avc1.640028", 14e6]]) {
-    const config = { codec, bitrate, framerate: fps, width: art.frame[0] / 2, height: art.frame[1] / 2 };
+// Video sizes to try, best first. Many phones cannot make the biggest one.
+// The number divides the 4K size: 2 = Full HD, 3 = HD (1280 x 720)
+const VIDEO_CHOICES = [
+  [60, "avc1.64002a", 20e6, 2],
+  [30, "avc1.640028", 14e6, 2],
+  [30, "avc1.42e028", 12e6, 2],
+  [30, "avc1.42e01f", 7e6, 3],
+];
+
+async function videoSettings() {
+  if (!window.VideoEncoder) return [];
+  const good = [];
+  for (const [fps, codec, bitrate, divide] of VIDEO_CHOICES) {
+    const config = { codec, bitrate, framerate: fps, width: art.frame[0] / divide, height: art.frame[1] / divide };
     try {
-      if ((await VideoEncoder.isConfigSupported(config)).supported) return { config, fps };
+      if ((await VideoEncoder.isConfigSupported(config)).supported) good.push({ config, fps });
     } catch { /* try the next one */ }
   }
-  return null;
+  return good;
 }
 
-async function saveVideo() {
-  if (saving) { stopSaving = true; return; }
-  saving = true;
-  stopSaving = false;
-  $("videoText").textContent = "Starting…";
-  $("video").classList.add("saving");
-  say("Saving your video. Keep this tab open, or press the button again to stop.");
-  for (const id of ["seconds", "wide", "tall"]) $(id).disabled = true;
+// Make the video file. Gives back null if the user stopped it.
+async function makeVideo({ config, fps }) {
+  const { width, height } = config;
   let big, encoder, problem;
   try {
-    const settings = await bestVideoSettings();
-    if (!settings) throw new Error("This browser cannot save videos. Please use a recent Chrome, Edge or Safari.");
-    const { config, fps } = settings;
-    const { width, height } = config;
     big = bigPainter(width, height);
     const muxer = new Mp4Muxer.Muxer({
       target: new Mp4Muxer.ArrayBufferTarget(),
@@ -415,9 +415,9 @@ async function saveVideo() {
 
     const moving = seconds() * fps, total = moving + HOLD_SECONDS * fps;
     for (let i = 0; i < total; i++) {
-      if (stopSaving) { say("Saving stopped."); return; }
       // Wait when the encoder is busy, so the page does not freeze
-      while (encoder.encodeQueueSize > 4 && !problem) await new Promise((done) => setTimeout(done, 2));
+      while (encoder.encodeQueueSize > 4 && !problem && !stopSaving) await new Promise((done) => setTimeout(done, 2));
+      if (stopSaving) return null;
       if (problem) throw problem;
       big.draw(Math.min(1, i / moving));
       const frame = new VideoFrame(big.canvas, { timestamp: (i * 1e6) / fps, duration: 1e6 / fps });
@@ -432,20 +432,72 @@ async function saveVideo() {
     await encoder.flush();
     if (problem) throw problem;
     muxer.finalize();
-    download(new Blob([muxer.target.buffer], { type: "video/mp4" }), `${photoName}-code-hd-${isTall() ? "9x16" : "16x9"}.mp4`);
-    say("Your HD video is saved.");
+    return new Blob([muxer.target.buffer], { type: "video/mp4" });
+  } finally {
+    if (encoder && encoder.state !== "closed") encoder.close();
+    big?.close();
+  }
+}
+
+async function saveVideo() {
+  if (saving) { stopSaving = true; return; }
+  saving = true;
+  stopSaving = false;
+  $("videoText").textContent = "Starting…";
+  $("video").classList.add("saving");
+  say("Making your video. Keep this page open and the screen on, or press the button again to stop.");
+  for (const id of ["seconds", "wide", "tall"]) $(id).disabled = true;
+  // Keep the phone screen on, because a locked phone stops the video
+  const awake = await navigator.wakeLock?.request("screen").catch(() => null);
+  try {
+    const choices = await videoSettings();
+    if (!choices.length) throw new Error("This browser cannot make videos. Please open this page in a recent Chrome, Edge or Safari.");
+    let video;
+    for (const [i, choice] of choices.entries()) {
+      try {
+        video = await makeVideo(choice);
+        break;
+      } catch (error) {
+        if (i === choices.length - 1) throw error;
+        console.warn("Trying a simpler video", error);
+      }
+    }
+    if (video) offerVideo(video, `${photoName}-code-hd-${isTall() ? "9x16" : "16x9"}.mp4`);
+    else say("Saving stopped.");
   } catch (error) {
     console.error(error);
     say(error.message || "The video could not be saved.");
   } finally {
-    if (encoder && encoder.state !== "closed") encoder.close();
-    big?.close();
+    awake?.release().catch(() => {});
     saving = false;
     $("videoText").textContent = "Download HD video";
     $("video").classList.remove("saving");
     $("video").style.removeProperty("--done");
     for (const id of ["seconds", "wide", "tall"]) $(id).disabled = false;
   }
+}
+
+// Phones often block a download that starts long after the tap, so the finished
+// video waits in a window with its own save button
+function offerVideo(video, name) {
+  const ready = $("ready"), link = URL.createObjectURL(video);
+  const file = new File([video], name, { type: "video/mp4" });
+  const phone = matchMedia("(pointer: coarse)").matches;
+  $("readySave").onclick = async () => {
+    if (phone && navigator.canShare?.({ files: [file] })) {
+      try {
+        return await navigator.share({ files: [file] });
+      } catch (error) {
+        if (error.name === "AbortError") return; // the user closed the share menu
+      }
+    }
+    saveLink(link, name);
+  };
+  ready.addEventListener("close", () => setTimeout(() => URL.revokeObjectURL(link), 60000), { once: true });
+  say("Your video is ready.");
+  document.querySelectorAll("dialog[open]").forEach((open) => open.close());
+  ready.showModal();
+  if (!phone) saveLink(link, name); // computers can download at once
 }
 
 // ---------- Gallery (kept in this browser only) ----------
@@ -599,6 +651,10 @@ try {
   });
   setPhoto(heart());
   loadGallery();
+  // Browsers inside other apps usually block downloads
+  if (/FBAN|FBAV|Instagram|Snapchat|musical_ly|BytedanceWebview|MicroMessenger|Line\/|; wv\)/.test(navigator.userAgent)) {
+    say("To save your video, open this page in Chrome or Safari. Downloads may not work inside this app.");
+  }
   new ResizeObserver(fitCanvas).observe($("canvas"));
 } catch (error) {
   console.error(error);
